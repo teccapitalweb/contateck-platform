@@ -110,6 +110,28 @@ const SCHEMAS = {
       { k: "curp", label: "CURP", type: "text", ph: "Opcional", mask: "alfa", max: 18 },
       { k: "nss", label: "NSS (IMSS)", type: "text", ph: "Opcional", mask: "num", max: 11 },
       { k: "cuenta_bancaria", label: "Cuenta bancaria / CLABE", type: "text", ph: "Opcional", mask: "num", max: 18 },
+      // OT-0065: datos fiscales que exige el CFDI de nómina (todos opcionales al guardar; el timbrado dice qué falta).
+      { k: "numero_empleado", label: "Número de empleado", type: "text", ph: "Opcional", max: 15 },
+      { k: "cp_fiscal", label: "CP fiscal del trabajador", type: "text", ph: "5 dígitos", mask: "num", max: 5 },
+      { k: "regimen_fiscal", label: "Régimen fiscal del trabajador", type: "text", ph: "605 = Sueldos y salarios", mask: "num", max: 3 },
+      {
+        k: "tipo_regimen_nomina", label: "Régimen de contratación", type: "seg", def: "02",
+        opts: [{ v: "02", t: "02 Sueldos" }, { v: "07", t: "07 Asimilados honorarios" }, { v: "09", t: "09 Asimilados otros" }],
+      },
+      {
+        k: "tipo_contrato", label: "Tipo de contrato", type: "seg", def: "01",
+        opts: [{ v: "01", t: "01 Indeterminado" }, { v: "02", t: "02 Obra determinada" }, { v: "03", t: "03 Tiempo determinado" }, { v: "05", t: "05 A prueba" }, { v: "99", t: "99 Otro" }],
+      },
+      {
+        k: "tipo_jornada", label: "Tipo de jornada", type: "seg", def: "01",
+        opts: [{ v: "01", t: "01 Diurna" }, { v: "02", t: "02 Nocturna" }, { v: "03", t: "03 Mixta" }, { v: "08", t: "08 Por turnos" }, { v: "99", t: "99 Otra" }],
+      },
+      {
+        k: "riesgo_puesto", label: "Riesgo del puesto (IMSS)", type: "seg", def: "1",
+        opts: [{ v: "1", t: "I" }, { v: "2", t: "II" }, { v: "3", t: "III" }, { v: "4", t: "IV" }, { v: "5", t: "V" }],
+      },
+      { k: "entidad_federativa", label: "Entidad donde trabaja (clave SAT)", type: "text", ph: "JAL, DIF, NLE…", mask: "alfa", max: 3 },
+      { k: "sindicalizado", label: "Sindicalizado", type: "seg", def: "No", opts: [{ v: "No", t: "No" }, { v: "Si", t: "Sí" }] },
       // OT-nomina-p1: estados de ausencia temporal (incapacidad, maternidad,
       // permiso) — se guardan en minúsculas (consistente con "ok"/"baja" ya
       // existentes en la BD); la etiqueta visible es la bonita. La prenómina
@@ -140,6 +162,12 @@ const SCHEMAS = {
         rfc: soloAlfanumerico(v.rfc) || null, curp: soloAlfanumerico(v.curp) || null,
         nss: soloNumeros(v.nss) || null, cuenta_bancaria: soloNumeros(v.cuenta_bancaria) || null,
         estado: v.estado || "ok",
+        // OT-0065: datos fiscales del CFDI de nómina.
+        numero_empleado: (v.numero_empleado || "").trim() || null,
+        cp_fiscal: soloNumeros(v.cp_fiscal) || null, regimen_fiscal: soloNumeros(v.regimen_fiscal) || null,
+        tipo_regimen_nomina: v.tipo_regimen_nomina || null, tipo_contrato: v.tipo_contrato || null,
+        tipo_jornada: v.tipo_jornada || null, riesgo_puesto: v.riesgo_puesto || null,
+        entidad_federativa: soloAlfanumerico(v.entidad_federativa) || null, sindicalizado: v.sindicalizado || null,
       };
     },
     meta: () => ({ estado: "ok", createdAt: Date.now() }),
@@ -150,6 +178,9 @@ const SCHEMAS = {
       departamento: o.departamento,
       fecha_ingreso: o.fecha_ingreso, rfc: o.rfc, curp: o.curp, nss: o.nss, cuenta_bancaria: o.cuenta_bancaria,
       estado: o.estado,
+      numero_empleado: o.numero_empleado, cp_fiscal: o.cp_fiscal, regimen_fiscal: o.regimen_fiscal,
+      tipo_regimen_nomina: o.tipo_regimen_nomina, tipo_contrato: o.tipo_contrato, tipo_jornada: o.tipo_jornada,
+      riesgo_puesto: o.riesgo_puesto, entidad_federativa: o.entidad_federativa, sindicalizado: o.sindicalizado,
     }),
   },
 };
@@ -280,6 +311,7 @@ async function saveCurrent() {
         const r = await window.CTPostgres.crear(current.coll, patch);
         if (!r.ok) throw new Error(r.error || "No se pudo guardar en Postgres");
         obj = Object.assign(obj, r.registro);
+        if (r.aviso) toast(r.aviso, "warn", 7000); // OT-0065: base sin el SQL de datos fiscales de nómina
       } else if (db) { const ref = await _addDoc(_collection(db, current.coll), obj); obj.id = ref.id; }
       else obj.id = "local-" + (++localSeq);
       state[current.coll].unshift(obj);
@@ -289,6 +321,7 @@ async function saveCurrent() {
       if (usaPostgres && current.id && !String(current.id).startsWith("local-")) {
         const r = await window.CTPostgres.actualizar(current.coll, current.id, patch);
         if (!r.ok) throw new Error(r.error || "No se pudo actualizar en Postgres");
+        if (r.aviso) toast(r.aviso, "warn", 7000); // OT-0065
       } else if (db) {
         await _updateDoc(_doc(db, current.coll, current.id), patch);
       }

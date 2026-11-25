@@ -476,6 +476,10 @@
         deducciones: deduccionesDe(f),
         // El desglose queda en las notas para poder auditarlo después.
         notas: notasConDesglose(f),
+        // OT-0065: desglose por clave (lo necesita el CFDI de nómina). La base lo guarda aparte; si todavía no
+        // tiene el SQL OT-0065, ignora estos campos y todo sigue como antes.
+        isr_bruto: round2(f.isrBruto), isr_retenido: round2(f.isr), subsidio: round2(f.subsidio),
+        imss: round2(f.imss), otras_deducciones: round2(f.deducciones),
       };
     });
 

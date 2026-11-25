@@ -13,6 +13,7 @@
 // ============================================================
 import { createClient } from '@supabase/supabase-js';
 import { config } from './config.js';
+import { CAMPOS_FISCALES_EMPLEADO, validarDatosFiscalesEmpleado } from './nominaCfdi.js';
 
 // Extrae el "sub" (user id) del JWT sin llamada de red extra.
 function idDeToken(accessToken) {
@@ -31,7 +32,7 @@ const TABLAS = {
   // cuenta_bancaria son sensibles — el rol auditor nunca los ve
   // (columnas ocultas en supabaseEmpleados.js, no aquí).
   empleados: {
-    campos: ['nombre', 'puesto', 'departamento', 'fecha_ingreso', 'sueldo', 'sueldo_tipo', 'sueldo_monto_original', 'rfc', 'curp', 'nss', 'cuenta_bancaria', 'estado'],
+    campos: ['nombre', 'puesto', 'departamento', 'fecha_ingreso', 'sueldo', 'sueldo_tipo', 'sueldo_monto_original', 'rfc', 'curp', 'nss', 'cuenta_bancaria', 'estado', ...CAMPOS_FISCALES_EMPLEADO],
     permiteEliminar: false,
   }, // soft-delete
   polizas: { campos: ['folio', 'tipo', 'fecha', 'concepto', 'monto', 'estado'], permiteEliminar: false }, // nunca se borra
@@ -41,6 +42,20 @@ const TABLAS = {
   // historial contable — se desactiva, igual que empleados con 'baja'.
   cuentas_contables: { campos: ['codigo', 'nombre', 'naturaleza', 'nivel'], permiteEliminar: false },
 };
+
+// OT-0065: columnas que solo existen si se aplicó database/OT-0065-nomina-timbrado.sql. Antes de aplicarlo, guardar
+// un empleado NO debe romperse: si la base no conoce esas columnas, se reintenta sin ellas y se avisa.
+function columnaDesconocida(error) {
+  const m = (error && error.message) || '';
+  return !!(error && (error.code === '42703' || error.code === 'PGRST204')) || /column .* (does not exist|of relation)|Could not find the '.*' column/i.test(m);
+}
+function sinCamposFiscales(datos) {
+  const limpio = { ...datos };
+  CAMPOS_FISCALES_EMPLEADO.forEach((k) => { delete limpio[k]; });
+  return limpio;
+}
+const AVISO_SIN_SQL = 'Se guardó el empleado, pero los datos fiscales de nómina NO: falta aplicar el SQL OT-0065 en la base.';
+function tieneFiscales(datos) { return CAMPOS_FISCALES_EMPLEADO.some((k) => datos[k] !== undefined); }
 
 export function tablaValida(tabla) {
   return Object.prototype.hasOwnProperty.call(TABLAS, tabla);
@@ -75,8 +90,16 @@ export async function crear(tabla, accessToken, body, log = console) {
   if (!empresaId) return { ok: false, error: 'No se encontró tu perfil/empresa en Postgres.' };
 
   const datos = { ...limpiarCampos(tabla, body), empresa_id: empresaId };
-  if (tabla === 'empleados') datos.created_by = idDeToken(accessToken);
-  const { data, error } = await supabase.from(tabla).insert(datos).select().single();
+  if (tabla === 'empleados') {
+    datos.created_by = idDeToken(accessToken);
+    const e = validarDatosFiscalesEmpleado(datos);
+    if (e) return { ok: false, error: e };
+  }
+  let { data, error } = await supabase.from(tabla).insert(datos).select().single();
+  if (error && tabla === 'empleados' && tieneFiscales(datos) && columnaDesconocida(error)) {
+    ({ data, error } = await supabase.from(tabla).insert(sinCamposFiscales(datos)).select().single());
+    if (!error) return { ok: true, registro: data, aviso: AVISO_SIN_SQL };
+  }
   if (error) {
     log.warn(`[postgres] crear ${tabla}:`, error.message);
     return { ok: false, error: error.message };
@@ -89,7 +112,15 @@ export async function actualizar(tabla, accessToken, id, body, log = console) {
   if (!supabase) return { ok: false, error: 'Postgres no está configurado en el backend.' };
 
   const datos = limpiarCampos(tabla, body);
-  const { data, error } = await supabase.from(tabla).update(datos).eq('id', id).select().single();
+  if (tabla === 'empleados') {
+    const e = validarDatosFiscalesEmpleado(datos);
+    if (e) return { ok: false, error: e };
+  }
+  let { data, error } = await supabase.from(tabla).update(datos).eq('id', id).select().single();
+  if (error && tabla === 'empleados' && tieneFiscales(datos) && columnaDesconocida(error)) {
+    ({ data, error } = await supabase.from(tabla).update(sinCamposFiscales(datos)).eq('id', id).select().single());
+    if (!error) return { ok: true, registro: data, aviso: AVISO_SIN_SQL };
+  }
   if (error) {
     log.warn(`[postgres] actualizar ${tabla}:`, error.message);
     return { ok: false, error: error.message };

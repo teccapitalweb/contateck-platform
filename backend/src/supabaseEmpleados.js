@@ -33,6 +33,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { config } from './config.js';
 import { obtenerRolUsuario } from './supabaseCfdis.js';
+import { CAMPOS_FISCALES_EMPLEADO } from './nominaCfdi.js';
 
 const ROLES_CON_ACCESO = ['rh', 'admin', 'director', 'contador', 'auditor'];
 
@@ -40,6 +41,9 @@ const ROLES_CON_ACCESO = ['rh', 'admin', 'director', 'contador', 'auditor'];
 const COLUMNAS_AUDITOR = 'id, nombre, puesto, departamento, estado, fecha_ingreso, created_at';
 // Todo, incluyendo datos sensibles (sueldo, rfc, curp, nss, cuenta bancaria).
 const COLUMNAS_COMPLETAS = 'id, nombre, puesto, departamento, fecha_ingreso, sueldo, sueldo_tipo, sueldo_monto_original, rfc, curp, nss, cuenta_bancaria, estado, created_by, created_at, updated_at';
+
+// OT-0065: con los datos fiscales de nómina (si la base ya tiene esas columnas). Nunca para el auditor.
+const COLUMNAS_COMPLETAS_FISCALES = COLUMNAS_COMPLETAS + ', ' + CAMPOS_FISCALES_EMPLEADO.join(', ');
 
 function clienteComoUsuario(accessToken) {
   if (!config.supabase.url || !config.supabase.anonKey) return null;
@@ -58,11 +62,15 @@ export async function listarEmpleados(accessToken, log = console) {
     return { ok: false, error: 'No tienes permiso para ver la lista de empleados (tu rol no lo permite).' };
   }
 
-  const columnas = rol === 'auditor' ? COLUMNAS_AUDITOR : COLUMNAS_COMPLETAS;
-  const { data, error } = await supabase
+  const columnas = rol === 'auditor' ? COLUMNAS_AUDITOR : COLUMNAS_COMPLETAS_FISCALES;
+  let { data, error } = await supabase
     .from('empleados')
     .select(columnas)
     .order('nombre', { ascending: true });
+  if (error && rol !== 'auditor') {
+    // Base sin el SQL OT-0065: se leen las columnas de siempre (los datos fiscales aparecerán cuando se aplique).
+    ({ data, error } = await supabase.from('empleados').select(COLUMNAS_COMPLETAS).order('nombre', { ascending: true }));
+  }
 
   if (error) {
     log.warn('[postgres] listarEmpleados:', error.message);
