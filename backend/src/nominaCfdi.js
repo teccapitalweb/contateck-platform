@@ -139,3 +139,106 @@ export function validarDatosFiscalesEmpleado(d) {
   if (hay('numero_empleado') && v('numero_empleado').length > 15) return 'El número de empleado es demasiado largo (máximo 15 caracteres).';
   return null;
 }
+
+// ------------------------------------------------------------
+//  Armado del CFDI de nómina (cuerpo para Fiscalapi, "por valores")
+// ------------------------------------------------------------
+const diasEntre = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+
+// Antigüedad en semanas completas desde el ingreso hasta el fin del periodo (formato ISO 8601 "PnW" del SAT).
+export function antiguedadSemanas(fechaIngreso, fechaFin) {
+  const dias = diasEntre(String(fechaIngreso).slice(0, 10), String(fechaFin).slice(0, 10)) + 1;
+  return Math.max(Math.floor(dias / 7), 0);
+}
+
+// Años completos de antigüedad (para el SDI).
+export function antiguedadAnios(fechaIngreso, fechaFin) {
+  return Math.max(Math.floor((diasEntre(String(fechaIngreso).slice(0, 10), String(fechaFin).slice(0, 10)) + 1) / 365.25), 0);
+}
+
+// El NumEmpleado es obligatorio en el complemento: el capturado o, si no hay, uno estable derivado del id.
+export function numeroEmpleadoCfdi(empleado) {
+  const n = String((empleado && empleado.numero_empleado) || '').trim();
+  if (n) return n.slice(0, 15);
+  return String((empleado && empleado.id) || '').replace(/-/g, '').slice(-10).toUpperCase() || '0000000001';
+}
+
+/**
+ * Cuerpo de la factura de nómina (typeCode "N") para Fiscalapi.
+ *  - renglon: fila de nomina_detalle; empleado: fila de empleados; nomina: { periodicidad, fecha_inicio, fecha_fin, dias }
+ *  - emisor: objeto del patrón con su CSD (se inyecta desde el backend, nunca viene del navegador)
+ *  - sdi: salario diario integrado calculado con el Motor Fiscal (SalarioBaseCotApor = SalarioDiarioIntegrado = SDI)
+ *  - fecha: fecha-hora de expedición (AAAA-MM-DDThh:mm:ss, hora de México)
+ * Lanza Error si el renglón no está listo: la ruta debe llamar antes a revisarRenglonParaTimbrar().
+ */
+export function construirNominaCfdi({ renglon, empleado, registroPatronal, nomina, emisor, cpExpedicion, sdi, fecha }) {
+  const rev = revisarRenglonParaTimbrar({ renglon, empleado, registroPatronal, periodicidad: nomina.periodicidad });
+  if (!rev.listo) throw new Error('El renglón de nómina no está listo para timbrar: ' + rev.problemas.map((p) => p.mensaje).join(' '));
+  const d = rev.desglose;
+  const fin = String(nomina.fecha_fin).slice(0, 10), ini = String(nomina.fecha_inicio).slice(0, 10);
+  const ingreso = String(empleado.fecha_ingreso).slice(0, 10);
+  const valorUnitario = dosDec(d.totalPercepciones + d.totalOtrosPagos);
+
+  const employeeData = {
+    curp: String(empleado.curp).trim().toUpperCase(),
+    socialSecurityNumber: String(empleado.nss).trim(),
+    laborRelationStartDate: ingreso,
+    seniority: 'P' + antiguedadSemanas(ingreso, fin) + 'W',
+    satContractTypeId: String(empleado.tipo_contrato).trim(),
+    satWorkdayTypeId: String(empleado.tipo_jornada).trim(),
+    satTaxRegimeTypeId: String(empleado.tipo_regimen_nomina).trim(),
+    employeeNumber: numeroEmpleadoCfdi(empleado),
+    satJobRiskId: String(empleado.riesgo_puesto).trim(),
+    satPaymentPeriodicityId: periodicidadSat(nomina.periodicidad),
+    satPayrollStateId: String(empleado.entidad_federativa).trim().toUpperCase(),
+    baseSalaryForContributions: dosDec(sdi),
+    integratedDailySalary: dosDec(sdi),
+  };
+  if (String(empleado.departamento || '').trim()) employeeData.department = String(empleado.departamento).trim().slice(0, 100);
+  if (String(empleado.puesto || '').trim()) employeeData.position = String(empleado.puesto).trim().slice(0, 100);
+  if (empleado.sindicalizado === 'Si') employeeData.satUnionizedStatusId = 'Si';
+
+  const earnings = { earnings: d.percepciones };
+  if (d.otrosPagos.length) earnings.otherPayments = d.otrosPagos;
+  const payroll = {
+    version: '1.2', payrollTypeCode: 'O', paymentDate: fin, initialPaymentDate: ini, finalPaymentDate: fin,
+    daysPaid: Number(nomina.dias), earnings,
+  };
+  if (d.deducciones.length) payroll.deductions = d.deducciones;
+
+  // Un solo concepto "Pago de nómina": ValorUnitario = percepciones + otros pagos; Descuento = deducciones (solo si hay).
+  const item = {
+    itemCode: '84111505',
+    quantity: '1',
+    unitOfMeasurementCode: 'ACT',
+    description: 'Pago de nómina',
+    unitPrice: valorUnitario.toFixed(2),
+    taxObjectCode: '01',
+    itemSku: 'NOMINA-' + String(renglon.id || '').replace(/-/g, '').slice(0, 12),
+  };
+  if (d.totalDeducciones > 0) item.discount = d.totalDeducciones.toFixed(2);
+
+  return {
+    versionCode: '4.0',
+    series: 'NOM',
+    date: fecha,
+    paymentFormCode: '99',
+    paymentMethodCode: 'PUE',
+    currencyCode: 'MXN',
+    exchangeRate: 1,
+    typeCode: 'N',
+    expeditionZipCode: cpExpedicion,
+    exportCode: '01',
+    issuer: { ...emisor, employerData: { employerRegistration: String(registroPatronal).trim().toUpperCase() } },
+    recipient: {
+      tin: String(empleado.rfc).trim().toUpperCase(),
+      legalName: String(empleado.nombre).trim().toUpperCase(),
+      zipCode: String(empleado.cp_fiscal).trim(),
+      taxRegimeCode: String(empleado.regimen_fiscal).trim(),
+      cfdiUseCode: 'CN01',
+      employeeData,
+    },
+    items: [item],
+    complement: { payroll },
+  };
+}

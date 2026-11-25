@@ -37,3 +37,25 @@ Esto reemplaza el "acotado" de la OT-0062 para el timbrado: el usuario pidió co
 - **Para continuar:** aplicar `OT-0065-nomina-timbrado.sql` en DEV (después de comparar `crear_nomina` real con la del archivo).
 - **Etapa 2:** armar el complemento de nómina para Fiscalapi, resolver los IDs de catálogo del PAC, ruta de timbrado **solo en ambiente de pruebas** y guardado del resultado. Exige rondas de prueba contra el PAC de pruebas con una persona.
 - **Etapa 3:** botón y pantalla (resultado por empleado, UUID, PDF/XML) y captura del registro patronal.
+
+---
+
+# Etapa 2 · Armado del CFDI, ruta de timbrado y prueba guiada (hecha en local; **sin probar aún contra el PAC**)
+
+| Pieza | Qué hace |
+|---|---|
+| `nominaCfdi.js` → `construirNominaCfdi()` | Cuerpo de la factura de nómina para Fiscalapi: `typeCode N`, forma de pago 99, método PUE, receptor con uso `CN01` y `employeeData` (CURP, NSS, ingreso, antigüedad en semanas `PnW`, contrato, jornada, régimen, riesgo, periodicidad, entidad, SDI), emisor con el **registro patronal**, **un concepto** "Pago de nómina" (clave 84111505, objeto de impuesto 01) con valor unitario = percepciones + otros pagos y descuento = deducciones, y el complemento 1.2 (percepciones 001/038, deducciones 001/002/004, otro pago 002 de subsidio). Lanza error si el recibo no está listo. |
+| `timbradoNomina.js` | Servicio con dependencias inyectadas: `revisarNomina()` (qué recibos están listos y qué falta, sin PAC) y `timbrarNomina()` (secuencial). **Solo ambiente de pruebas** (con el PAC de producción responde 403); solo RH/Admin/Director; un recibo timbrado no se repite; un lote a la vez por nómina; si el PAC **no contesta** el lote se detiene y no se marca error (pudo haberse timbrado); un rechazo del PAC queda registrado y se puede reintentar; si el PAC timbra pero la base no registra, se reporta con su UUID. |
+| `routes/nominas.js` | `GET /api/nominas/:id/timbrado` (revisión), `POST /api/nominas/:id/timbrar` (`{detalleIds?}`), `GET /api/nominas/detalle/:detalleId/pdf\|xml`. |
+| `backend/timbrar-nomina-prueba.js` | Prueba guiada contra el PAC de **pruebas** mientras no hay pantalla: pide tu login por consola, imprime la revisión, pide confirmar y timbra. |
+
+Detalles que se decidieron (a validar):
+- **SDI**: se calcula con el Motor Fiscal (salario diario × factor de integración según antigüedad) y se manda como `SalarioBaseCotApor` y `SalarioDiarioIntegrado`.
+- **NumEmpleado** (obligatorio): el capturado o, si no hay, uno estable derivado del id del empleado.
+- **Sindicalizado**: solo se manda cuando es "Sí" (`satUnionizedStatusId: "Si"`, por confirmar con el PAC).
+- Los **IDs de catálogo** de Fiscalapi (`satContractTypeId`, etc.) se mandan con la clave del SAT (p. ej. "01"); **por confirmar con la primera respuesta del PAC**.
+- El receptor (RFC, nombre, CP y régimen del trabajador) **debe coincidir con el listado del SAT**: en el ambiente de pruebas el PAC puede rechazar RFC/nombre/CP inventados; la primera ronda sirve para ajustarlo.
+
+Pruebas de la etapa 2: `test-timbrado-nomina.js` (16: armado del cuerpo, revisión, producción bloqueada, solo se timbra el recibo listo, rechazo y reintento, corte de red que detiene el lote, timbrado sin registro, recibos ajenos, candado) y `test-timbrado-nomina-ruta.js` (14: 401/403 por rol, validación de ids, bloqueo en producción, descarga solo de recibos timbrados). `npm run test:ci` en verde.
+
+**Sin verificar:** todo lo que depende del PAC (aceptación del cuerpo, IDs de catálogo, cálculo de totales del lado del PAC, PDF/XML).
