@@ -15,16 +15,17 @@
 //  normal con RLS, igual que el resto del sistema — ver
 //  crearInvitacion/listarInvitaciones/cancelarInvitacion abajo.
 //
-//  PENDIENTE (Fase 2, documentado, no implementado): que crear una
-//  invitación también dispare un correo real (Resend/SendGrid) con
-//  el token ya generado en la tabla. El token ya existe desde
-//  ahora — solo falta "conectar el cable" cuando haya dominio propio.
+//  Crear o reenviar una invitación manda un correo (Resend, ver correo.js)
+//  si RESEND_API_KEY y CORREO_REMITENTE están definidas; si no, la
+//  invitación se guarda igual y la respuesta trae correo.enviado=false.
+//  La persona acepta entrando con ese mismo correo (se empareja por correo).
 // ============================================================
 import { createClient } from '@supabase/supabase-js';
 import { randomUUID } from 'crypto';
 import { config } from './config.js';
 import { obtenerClienteAdmin } from './supabaseAuth.js';
 import { obtenerRolUsuario } from './supabaseCfdis.js';
+import { enviarCorreo, armarCorreoInvitacion } from './correo.js';
 
 function idDeToken(accessToken) {
   try {
@@ -282,7 +283,25 @@ export async function crearInvitacion(accessToken, userId, datos, log = console)
     }
     return { ok: false, error: 'No se pudo crear la invitación.' };
   }
-  return { ok: true, invitacion: data };
+  const correoEnviado = await enviarCorreoInvitacion(supabase, data, rolDestino.nombre, log);
+  return { ok: true, invitacion: data, correo: correoEnviado };
+}
+
+// Avisa por correo; un fallo aquí nunca deshace la invitación (ya está guardada).
+async function enviarCorreoInvitacion(supabase, invitacion, rolNombre, log) {
+  try {
+    let nombreRol = rolNombre;
+    if (!nombreRol) {
+      const { data: r } = await supabase.from('roles').select('nombre').eq('id', invitacion.rol_id).maybeSingle();
+      nombreRol = r && r.nombre;
+    }
+    const { data: emp } = await supabase.from('empresas').select('nombre').eq('id', invitacion.empresa_id).maybeSingle();
+    const msg = armarCorreoInvitacion({ empresa: emp && emp.nombre, rol: nombreRol, expiraEn: invitacion.expira_en });
+    return await enviarCorreo({ para: invitacion.correo, ...msg }, log);
+  } catch (e) {
+    log.warn('[correo] invitación:', e.message);
+    return { enviado: false, motivo: 'error' };
+  }
 }
 
 // Renueva 7 días más + token nuevo. Sirve tanto para una vencida como para
@@ -305,7 +324,8 @@ export async function reenviarInvitacion(accessToken, invitacionId, log = consol
     .eq('id', invitacionId)
     .select().single();
   if (error) { log.warn('[postgres] reenviarInvitacion:', error.message); return { ok: false, error: error.message }; }
-  return { ok: true, invitacion: data };
+  const correoEnviado = await enviarCorreoInvitacion(supabase, data, null, log);
+  return { ok: true, invitacion: data, correo: correoEnviado };
 }
 
 export async function cancelarInvitacion(accessToken, invitacionId, log = console) {

@@ -240,7 +240,7 @@
       const resp = await fetch(backendUrl() + "/api/onboarding/invitaciones", { method: "POST", headers: authHeaders(true), body: JSON.stringify({ correo, rolId }) });
       const data = await resp.json();
       if (!data.ok) { toast(data.error || "No se pudo enviar la invitación", "warn"); return; }
-      closeModal(); toast("Invitación creada — avísale tú mismo por ahora"); await render();
+      closeModal(); toast(data.correo && data.correo.enviado ? "Invitación enviada por correo a " + correo : "Invitación creada, pero el correo no salió — avísale tú mismo", data.correo && data.correo.enviado ? "ok" : "warn"); await render();
     } catch (e) {
       toast("Error: " + e.message, "warn");
     } finally {
@@ -252,7 +252,7 @@
     const resp = await fetch(backendUrl() + "/api/onboarding/invitaciones/" + id + "/reenviar", { method: "PUT", headers: authHeaders(true) });
     const data = await resp.json();
     if (!data.ok) { toast(data.error || "No se pudo reenviar", "warn"); return; }
-    toast("Invitación renovada 7 días más"); await render();
+    toast(data.correo && data.correo.enviado ? "Invitación renovada 7 días y reenviada por correo" : "Invitación renovada 7 días, pero el correo no salió — avísale tú mismo", data.correo && data.correo.enviado ? "ok" : "warn"); await render();
   }
   async function cancelarInvitacion(id) {
     const resp = await fetch(backendUrl() + "/api/onboarding/invitaciones/" + id + "/cancelar", { method: "PUT", headers: authHeaders(true) });

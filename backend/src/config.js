@@ -69,6 +69,15 @@ export const config = {
     maxPorHora: parseInt(process.env.IA_MAX_POR_HORA || '20', 10), // consultas por usuario y por hora
   },
 
+  // ---- Correo saliente (invitaciones) · Resend ----
+  // Sin RESEND_API_KEY no se envía nada: la invitación se crea igual y el panel avisa que el correo no salió.
+  // CORREO_REMITENTE debe ser de un dominio verificado en Resend. APP_URL es la dirección pública del frontend.
+  correo: {
+    apiKey: process.env.RESEND_API_KEY || '',
+    remitente: process.env.CORREO_REMITENTE || '',
+    appUrl: (process.env.APP_URL || '').trim().replace(/\/+$/, ''),
+  },
+
   // ---- Seguridad ----
   // Si es true, TODA petición a /api/* exige un idToken de Firebase válido.
   // Déjalo en false para la primera prueba de timbrado; ponlo en true para producción.
