@@ -6,7 +6,7 @@ Proyecto de **TEC CAPITAL Group** — Tehuacán, Puebla.
 ## Estructura del repositorio
 
 ```
-frontend/     → HTML/CSS/JS del panel (hoy Firebase Auth + Firestore, en migración a Supabase)
+frontend/     → HTML/CSS/JS del panel (sin compilar; datos y autenticación en Supabase)
 backend/      → Node/Express en Railway, timbrado CFDI vía Fiscalapi
 database/     → schema.sql, policies.sql, seed.sql del proyecto Supabase
 docs/
@@ -37,4 +37,5 @@ Jorge (Director General) · Miguel · Miguel · Britney · Jesús · Jesús · R
 ## Estado actual
 
 Autenticación, base de datos y almacenamiento en **Supabase** (Postgres con RLS en todas las tablas). Módulos: contabilidad, ventas y cobranza, facturación CFDI 4.0, nómina, SAT y Fiscal y asistente contable. Firebase/Firestore queda como código heredado opcional.
-Guía de instalación y operación: `docs/informe/Guia-de-Instalacion-y-Operacion.md`. Cada cambio tiene su orden de trabajo en `docs/work-orders/`.
+**Qué falta y cómo continuar:** `docs/Trabajo-Futuro.md`. Los secretos (`backend/.env`) **no** están en el repositorio: se crean desde `backend/.env.example`.
+Guía de instalación y operación: `docs/informe/Guia-de-Instalacion-y-Operacion.md`; manual de usuario: `docs/informe/Manual-de-Usuario.md`. Cada cambio tiene su orden de trabajo en `docs/work-orders/`.

@@ -6,6 +6,9 @@
 *.pfx
 csd/
 
+# Script local para crear cuentas de prueba (no es parte del producto)
+backend/crear-usuarios-demo.mjs
+
 # Dependencias
 node_modules/
 backend/node_modules/
