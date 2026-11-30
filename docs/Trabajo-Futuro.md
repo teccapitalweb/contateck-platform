@@ -91,4 +91,5 @@ El repositorio `teccapitalweb/contateck-platform` es **público**. Revisión del
 | Cronograma contra lo construido; funciones y su estado | `docs/informe/Matriz-Cronograma-vs-Plataforma.md`, `Funciones-del-Panel-vs-Estado.md` |
 | Roles y permisos; diagramas | `docs/informe/diagramas/` |
 | Manual de usuario | `docs/informe/Manual-de-Usuario.md` |
+| Traspaso: dónde está cada cosa y primeros pasos | `docs/Hoja-de-Traspaso.md` |
 | Instalación y operación | `docs/informe/Guia-de-Instalacion-y-Operacion.md` |
