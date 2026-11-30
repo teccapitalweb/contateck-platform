@@ -112,7 +112,7 @@ ok('Estados financieros exporta el Estado de Resultados y el Balance General en 
   const m = c.match(/function exportarEstadosCsv\(\) \{[\s\S]*?\r?\n  \}\r?\n/);
   assert.ok(m, 'existe exportarEstadosCsv');
   for (const t of ['estadoResultados()', 'balanceGeneral()', 'Total de ingresos', 'Total activo', 'Pasivo + Capital', 'periodoActivo']) assert.ok(m[0].includes(t), t);
-  assert.ok(leer('dashboard.html').includes('contabilidad.js?v=26'));
+  assert.ok(Number((/contabilidad\.js\?v=(\d+)/.exec(leer('dashboard.html')) || [])[1]) >= 26, 'contabilidad.js debe tener ?v=26 o mayor');
 });
 ok('exportar solo lee: ningún botón de exportación se oculta al rol de solo lectura', () => {
   const css = leer('styles.css');
