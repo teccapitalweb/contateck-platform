@@ -72,9 +72,15 @@ Los scripts de `database/` se corren a mano en el SQL Editor de Supabase. **Los 
 6. Dominio y HTTPS; revisar el aviso de privacidad y los términos.
 7. Prueba completa por rol en producción, y retirar las cuentas y datos de demostración.
 
-## 8. Privacidad antes de hacer público el repositorio
+## 8. Secretos y privacidad (el repositorio es PÚBLICO)
 
-El repositorio **no contiene llaves ni certificados** (se revisó todo el historial el 27-nov-2026): solo la llave `anon` de Supabase (pública por diseño), una llave web de Firebase heredada, el certificado público de **pruebas** del SAT y llaves falsas dentro de las pruebas. Pero `docs/informe/` incluye el **nombre y la matrícula** de la alumna y la referencia del proyecto de DEV. Si el repositorio se hace público, conviene quitar o anonimizar esos datos y volver a correr un escaneo de secretos.
+El repositorio `teccapitalweb/contateck-platform` es **público**. Revisión del historial completo (27-nov-2026, repetida con un escaneo más amplio el 30-nov-2026):
+
+- **Hallazgo: una llave real de Fiscalapi estuvo expuesta.** Del 24-jul al 11-ago-2026, `backend/.env.example` tuvo la llave de la API (`FISCALAPI_KEY`) y el identificador de cuenta (`FISCALAPI_TENANT`) del ambiente de **pruebas** (`test.fiscalapi.com`). El commit `b07baf0` los quitó del archivo, pero **siguen en el historial público** (commit `a3db065`). Se comprobó, sin mostrarla, que esa llave **no es la que usa hoy el backend**; el identificador de cuenta sí es el mismo. **Acción recomendada:** revocar o regenerar esa llave en el panel de Fiscalapi si no se ha hecho, y actualizar `FISCALAPI_KEY` en `backend/.env` y en las variables de Railway.
+- **Lo demás con aspecto de secreto es público o falso:** la llave `anon` de Supabase (pública por diseño), una llave web de Firebase de código heredado, el certificado y la contraseña públicos de **pruebas** del SAT y llaves falsas dentro de las pruebas. No hay `.env`, certificados ni archivos de datos en el historial.
+- **Datos personales a la vista:** en `docs/informe/` el nombre y la matrícula de la alumna; en `docs/work-orders/` y `database/` algunos correos (de la cuenta del equipo y personales); en `frontend/data.js` y `database/seed.sql` RFC de empresas de demostración; y la referencia del proyecto de Supabase DEV. Quitarlos de la rama actual **no** los borra del historial: para eso habría que reescribir la historia (decisión destructiva y de todo el equipo).
+- **Otro repositorio:** `teccapitalweb/contateck-backend` es **privado** y quedó sin cambios desde hace meses (versión anterior con Firebase). El trabajo actual vive en `contateck-platform` (frontend y backend juntos).
+- **Antes de seguir publicando:** volver a correr un escaneo de secretos que revise **también las líneas borradas** del historial, no solo las agregadas.
 
 ## 9. Dónde leer más
 
