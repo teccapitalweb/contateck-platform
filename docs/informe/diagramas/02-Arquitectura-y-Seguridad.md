@@ -17,7 +17,7 @@ flowchart LR
     subgraph BE["Backend (Node.js + Express, Railway)"]
         direction TB
         MW["Autenticacion<br/>verifyAuth + rol"]
-        RT["Rutas /api<br/>(87 rutas)"]
+        RT["Rutas /api<br/>(99 rutas)"]
         LG["Logica de negocio y validaciones"]
         AS["Asistente contable<br/>reglas + base de conocimiento"]
     end
@@ -25,7 +25,7 @@ flowchart LR
     subgraph SB["Supabase"]
         direction TB
         AU["Auth<br/>correo y Google"]
-        PG["PostgreSQL<br/>25 tablas con RLS<br/>17 funciones SECURITY DEFINER"]
+        PG["PostgreSQL<br/>26 tablas con RLS<br/>29 funciones SECURITY DEFINER"]
         ST["Storage privado<br/>documentos por empresa"]
     end
 
