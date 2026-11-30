@@ -2701,15 +2701,22 @@ ${ctas}
     return p;
   }
 
-  function verPoliza(id) {
+  // OT-0088: `yaPidio` evita el bucle. Antes, una póliza de Postgres SIN partidas
+  // (o con el backend caído) volvía a pedirlas una y otra vez y el recuadro se
+  // quedaba en "Cargando partidas…" para siempre. Ahora se piden UNA sola vez.
+  function verPoliza(id, yaPidio) {
     const p = getPolizas().find((x) => x.id === id);
     if (!p) return;
     openModal(`Póliza ${p.folio}`);
-    if (p.pgId && (!p.asientos || !p.asientos.length)) {
+    const sinPartidas = !p.asientos || !p.asientos.length;
+    if (p.pgId && sinPartidas && !yaPidio) {
       cbody.innerHTML = `<p class="cont-hint">Cargando partidas…</p>`;
-      asegurarAsientosPg(p).then(() => verPoliza(id));
+      asegurarAsientosPg(p).then(() => verPoliza(id, true), () => verPoliza(id, true));
       return;
     }
+    const avisoSinPartidas = p.pgId && sinPartidas
+      ? `<div class="cont-err" data-sin-partidas>Esta póliza no tiene partidas registradas, o no se pudieron cargar. Si esperabas verlas, revisa la conexión con el backend e intenta de nuevo.</div>`
+      : "";
     const filas = (p.asientos || []).map((a) => `<tr>
       <td class="num">${esc(a.codigo)}</td><td>${esc(a.nombre)}</td>
       <td class="num" style="text-align:right">${num(a.debe) ? "$" + fmt(a.debe) : "—"}</td>
@@ -2723,6 +2730,7 @@ ${ctas}
         <div><span>Folio</span><b>${esc(p.folio)}</b></div></div>
       <p style="margin:.6rem 0 1rem;color:var(--muted)">${esc(p.concepto)}</p>
       ${bannerAjuste(p)}
+      ${avisoSinPartidas}
       <div style="overflow-x:auto">
       <table class="tbl"><thead><tr><th>Cuenta</th><th>Nombre</th><th style="text-align:right">Debe</th><th style="text-align:right">Haber</th></tr></thead>
       <tbody>${filas}</tbody>
