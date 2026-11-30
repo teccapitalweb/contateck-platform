@@ -13,11 +13,11 @@ Al preparar la subida del repositorio se dijo (OT-0080) que el historial no ten�
 ## Riesgo
 El ambiente es de **pruebas**, así que no hay timbres con validez fiscal. Aun así, quien tenga esa llave, si sigue activa, podría usar la cuenta de pruebas de Fiscalapi. La llave actual del backend es otra.
 
-## Acciones (de la persona responsable)
-1. En el panel de Fiscalapi, **revocar o regenerar** la llave que estuvo expuesta (si ya no estaba activa, confirmarlo).
-2. Si se regenera la que usa el backend, actualizar `FISCALAPI_KEY` en `backend/.env` y en las variables de Railway.
-3. Revisar la alerta de "Security and quality" que GitHub muestra en el repositorio.
-4. Decidir con el equipo si se reescribe la historia para borrar la llave (destructivo, afecta a todos los clones); con la llave revocada no es necesario.
+## Acciones y resolución
+1. La persona responsable informó (30-nov-2026) que la llave expuesta **ya estaba revocada** en Fiscalapi y que la llave de hoy es una nueva, solo en `backend/.env`. Es coherente con la comparación hecha (no coinciden). No se pudo comprobar en el panel de Fiscalapi desde aquí.
+2. Revisar la alerta de "Security and quality" de GitHub y, si es esta llave, cerrarla como revocada.
+3. **Decisión: no reescribir la historia.** Con la llave revocada no es necesario, y hacerlo cambiaría todos los commits de las ramas del repositorio público y obligaría a clonar de nuevo.
+4. La llave nueva no se sube nunca a git.
 
 ## Qué se corrigió en el repositorio
 `docs/Trabajo-Futuro.md` (sección 8) y la OT-0080 ya no afirman que el historial esté limpio y describen este hallazgo.
