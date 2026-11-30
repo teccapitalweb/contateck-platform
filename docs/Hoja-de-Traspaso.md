@@ -34,6 +34,6 @@ Fecha de cierre de la residencia: 30-nov-2026.
 
 - El proyecto de Supabase en plan gratuito **se pausa** tras unos 7 días sin uso y no tiene respaldos automáticos. Los datos actuales son de demostración.
 - El timbrado (facturas y nómina) es del **ambiente de pruebas** de Fiscalapi. Con un emisor real hacen falta el CSD, el registro patronal y los datos fiscales reales de cada empleado.
-- Una llave de pruebas de Fiscalapi estuvo en el historial público; **ya fue revocada** y se decidió no reescribir la historia (ver OT-0082). La llave vigente nunca debe subirse a git.
+- Una llave de pruebas de Fiscalapi estuvo en el historial público; se **revocó el 30-nov-2026** (hasta ese día seguía activa) y se decidió no reescribir la historia (ver OT-0082). En Fiscalapi debe quedar activa una sola llave: la de reemplazo. La llave vigente nunca debe subirse a git.
 - Antes de cada subida, correr un escaneo de secretos que revise **también las líneas borradas** del historial.
 - El frontend no se compila: al cambiar un archivo JS hay que subir su versión (`?v=N`) en `frontend/dashboard.html`, o el navegador usa el caché.

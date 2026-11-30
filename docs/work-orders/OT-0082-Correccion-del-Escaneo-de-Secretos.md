@@ -14,7 +14,7 @@ Al preparar la subida del repositorio se dijo (OT-0080) que el historial no ten�
 El ambiente es de **pruebas**, así que no hay timbres con validez fiscal. Aun así, quien tenga esa llave, si sigue activa, podría usar la cuenta de pruebas de Fiscalapi. La llave actual del backend es otra.
 
 ## Acciones y resolución
-1. La persona responsable informó (30-nov-2026) que la llave expuesta **ya estaba revocada** en Fiscalapi y que la llave de hoy es una nueva, solo en `backend/.env`. Es coherente con la comparación hecha (no coinciden). No se pudo comprobar en el panel de Fiscalapi desde aquí.
+1. **Llave expuesta revocada el 30-nov-2026.** Al revisar el panel de Fiscalapi había dos llaves de pruebas, ambas activas: `contateck-backend` (creada el 22-jun-2026, la que estuvo en el historial) y `reemplazo llave expuesta ago 2026` (creada el 11-ago-2026, la que usan el backend y Railway, y que no coincide con la del historial). La persona responsable confirmó que Railway y su `.env` usan la de agosto y **revocó la del 22-jun** desde Acciones → Revocar API Key. Lo informó ella; esta revisión no pudo verlo en el panel ni probar el timbrado después. (Una versión anterior de esta OT decía que ya estaba revocada: era incorrecto, seguía activa hasta ese día.)
 2. Revisar la alerta de "Security and quality" de GitHub y, si es esta llave, cerrarla como revocada.
 3. **Decisión: no reescribir la historia.** Con la llave revocada no es necesario, y hacerlo cambiaría todos los commits de las ramas del repositorio público y obligaría a clonar de nuevo.
 4. La llave nueva no se sube nunca a git.
